@@ -5,6 +5,7 @@
 * Added per-prompt ratings from 1 to 5 and notes for recording model-specific results.
 * Ratings can be changed directly with clickable stars; notes support Markdown formatting.
 * Prompt history can be sorted by rating or filtered by exact/minimum rating.
+* Added monthly GHCR cleanup for untagged/non-release images older than 120 days; release-version and `latest` tags are retained.
 
 ### v1.9.0
 * The interface now follows the browser language for English, Spanish, German, Italian or French, with English as the fallback. Translations are stored in separate JSON files.
