@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <title>AI Ollama Prompt Helper</title>
-  <link rel="stylesheet" href="/style.css?v=23">
+  <link rel="stylesheet" href="/style.css?v=24">
 </head>
 <body>
   <header class="app-header">
@@ -155,17 +155,8 @@
       <input id="prompt-edit-type" type="text" maxlength="40">
       <label class="chat-edit-dialog__label" for="prompt-edit-content">Prompt</label>
       <textarea id="prompt-edit-content" spellcheck="true"></textarea>
-      <label class="chat-edit-dialog__label" for="prompt-edit-rating">Rating (1–5)</label>
-      <select id="prompt-edit-rating">
-        <option value="">Not rated</option>
-        <option value="1">1 / 5</option>
-        <option value="2">2 / 5</option>
-        <option value="3">3 / 5</option>
-        <option value="4">4 / 5</option>
-        <option value="5">5 / 5</option>
-      </select>
       <label class="chat-edit-dialog__label" for="prompt-edit-notes">Notes</label>
-      <textarea id="prompt-edit-notes" rows="4" placeholder="e.g. Minimax: good; LTX: poor result"></textarea>
+      <textarea id="prompt-edit-notes" rows="4" placeholder="e.g. Observations about the prompt, model, or result"></textarea>
       <footer class="chat-edit-dialog__actions">
         <button type="button" id="prompt-edit-cancel" class="btn btn--secondary">Cancel</button>
         <button type="button" id="prompt-edit-save" class="btn btn--primary">Save</button>
@@ -173,6 +164,6 @@
     </div>
   </dialog>
 
-  <script src="/app.js?v=38"></script>
+  <script src="/app.js?v=39"></script>
 </body>
 </html>

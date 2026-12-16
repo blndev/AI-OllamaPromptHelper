@@ -747,8 +747,7 @@ textarea {
 }
 
 #prompt-edit-description,
-#prompt-edit-type,
-#prompt-edit-rating {
+#prompt-edit-type {
   width: 100%;
   padding: 0.6rem 0.7rem;
   border: 1px solid var(--border);

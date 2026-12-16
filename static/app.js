@@ -419,7 +419,6 @@ const promptEditDialog = document.getElementById("prompt-edit-dialog");
 const promptEditDescription = document.getElementById("prompt-edit-description");
 const promptEditType = document.getElementById("prompt-edit-type");
 const promptEditContent = document.getElementById("prompt-edit-content");
-const promptEditRating = document.getElementById("prompt-edit-rating");
 const promptEditNotes = document.getElementById("prompt-edit-notes");
 const promptEditSave = document.getElementById("prompt-edit-save");
 let editingLibraryEntry = null;
@@ -1410,10 +1409,9 @@ function renderPromptEntry(entry) {
     notes.className = "prompt-entry__notes";
     const summary = document.createElement("summary");
     summary.textContent = t("Notes");
-    const noteText = document.createElement("div");
-    noteText.className = "prompt-entry__notes-content";
-    noteText.textContent = entry.notes;
-    notes.append(summary, noteText);
+    const noteContent = document.createDocumentFragment();
+    appendMarkdown(noteContent, entry.notes, "prompt-entry__notes-content markdown-content");
+    notes.append(summary, noteContent);
     block.appendChild(notes);
   }
   return block;
@@ -1424,7 +1422,6 @@ function openPromptEditor(entry) {
   promptEditDescription.value = entry.description;
   promptEditType.value = entry.type;
   promptEditContent.value = entry.prompt;
-  promptEditRating.value = entry.rating == null ? "" : String(entry.rating);
   promptEditNotes.value = entry.notes ?? "";
   promptEditDialog.showModal();
   promptEditDescription.focus();
@@ -1477,7 +1474,6 @@ async function saveLibraryEntry() {
       description: promptEditDescription.value,
       type: promptEditType.value,
       prompt: promptEditContent.value,
-      rating: promptEditRating.value ? Number(promptEditRating.value) : null,
       notes: promptEditNotes.value,
     });
     promptEditDialog.close();

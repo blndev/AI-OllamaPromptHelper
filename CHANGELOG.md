@@ -1,8 +1,9 @@
 # Changelog
 
 ### v1.10.0
-* Prompt library entries can now be edited (title, type, prompt text, rating and notes) or deleted individually.
+* Prompt library entries can now be edited (title, type, prompt text and notes) or deleted individually.
 * Added per-prompt ratings from 1 to 5 and notes for recording model-specific results.
+* Ratings can be changed directly with clickable stars; notes support Markdown formatting.
 
 ### v1.9.0
 * The interface now follows the browser language for English, Spanish, German, Italian or French, with English as the fallback. Translations are stored in separate JSON files.
