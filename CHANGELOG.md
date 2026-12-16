@@ -1,5 +1,9 @@
 # Changelog
 
+### v1.10.1
+* Fixed GHCR cleanup API endpoints for packages owned by users or organizations.
+* Moved the GHCR cleanup script to `.github/scripts/`.
+
 ### v1.10.0
 * Prompt library entries can now be edited (title, type, prompt text and notes) or deleted individually.
 * Added per-prompt ratings from 1 to 5 and notes for recording model-specific results.

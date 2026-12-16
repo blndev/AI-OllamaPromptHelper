@@ -54,18 +54,11 @@ def _request_json(url: str, token: str, method: str = "GET") -> Any:
         return json.load(response)
 
 
-def _list_versions(
-    repository: str, package_name: str, api_url: str, token: str
-) -> Iterator[dict[str, Any]]:
+def _list_versions(package_url: str, token: str) -> Iterator[dict[str, Any]]:
     """Yield every package version using the REST API's page-based pagination."""
-    repository_path = quote(repository, safe="/")
-    package_path = quote(package_name, safe="")
     page = 1
     while True:
-        url = (
-            f"{api_url.rstrip('/')}/repos/{repository_path}/packages/container/"
-            f"{package_path}/versions?per_page={_PAGE_SIZE}&page={page}"
-        )
+        url = f"{package_url}/versions?per_page={_PAGE_SIZE}&page={page}"
         versions = _request_json(url, token)
         if not isinstance(versions, list):
             raise ValueError("GitHub returned an unexpected package version response")
@@ -88,12 +81,24 @@ def cleanup_old_versions(
     """Delete old unprotected versions and return the scanned and selected counts."""
     if retention_days < 1:
         raise ValueError("Retention days must be at least one")
-    package_name = repository.rsplit("/", 1)[-1].lower()
+    parts = repository.split("/")
+    if len(parts) != 2 or not all(parts):
+        raise ValueError("Repository must have the form owner/name")
+    owner, package_name = parts
+    api_url = api_url.rstrip("/")
+    owner_path = quote(owner, safe="")
+    owner_data = _request_json(f"{api_url}/users/{owner_path}", token)
+    owner_type = owner_data.get("type") if isinstance(owner_data, dict) else None
+    if owner_type not in {"User", "Organization"}:
+        raise ValueError("GitHub returned an unexpected owner type")
+    owner_prefix = "orgs" if owner_type == "Organization" else "users"
+    package_path = quote(package_name.lower(), safe="")
+    package_url = f"{api_url}/{owner_prefix}/{owner_path}/packages/container/{package_path}"
     cutoff = datetime.now(timezone.utc) - timedelta(days=retention_days)
     scanned = 0
     selected = 0
 
-    for version in _list_versions(repository, package_name, api_url, token):
+    for version in _list_versions(package_url, token):
         scanned += 1
         if not should_delete_version(version, cutoff):
             continue
@@ -109,13 +114,7 @@ def cleanup_old_versions(
             % (action, version_id, version["created_at"], ", ".join(tags) or "untagged")
         )
         if not dry_run:
-            repository_path = quote(repository, safe="/")
-            package_path = quote(package_name, safe="")
-            url = (
-                f"{api_url.rstrip('/')}/repos/{repository_path}/packages/container/"
-                f"{package_path}/versions/{version_id}"
-            )
-            _request_json(url, token, method="DELETE")
+            _request_json(f"{package_url}/versions/{version_id}", token, method="DELETE")
 
     print(
         "Scanned %s GHCR versions; %s %s."

@@ -31,4 +31,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RETENTION_DAYS: "120"
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
-        run: python -m app.services.ghcr_cleanup
+        run: python .github/scripts/ghcr_cleanup.py
