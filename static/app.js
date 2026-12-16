@@ -400,6 +400,14 @@ const undoButton = document.getElementById("chat-undo-button");
 const deselectAllButton = document.getElementById("chat-deselect-all");
 const topicInput = document.getElementById("topic-input");
 const promptLibraryEl = document.getElementById("prompt-library");
+const promptLibrarySortButton = document.getElementById("prompt-library-sort");
+const promptLibraryFilterToggle = document.getElementById("prompt-library-filter-toggle");
+const promptLibraryFilterControls = document.getElementById("prompt-library-filter-controls");
+const promptLibraryFilterMode = document.getElementById("prompt-library-filter-mode");
+const promptLibraryFilterRating = document.getElementById("prompt-library-filter-rating");
+const promptLibraryFilterClear = document.getElementById("prompt-library-filter-clear");
+let promptLibraryEntries = [];
+let promptLibrarySortDirection = null;
 const chatNewButton = document.getElementById("chat-new");
 const chatSaveButton = document.getElementById("chat-save");
 const chatLoadButton = document.getElementById("chat-load");
@@ -415,6 +423,13 @@ const chatEditAttachmentSection = document.querySelector(".chat-edit-dialog__att
 const chatEditAddImages = document.getElementById("chat-edit-add-images");
 const chatEditSave = document.getElementById("chat-edit-save");
 const chatEditSaveResend = document.getElementById("chat-edit-save-resend");
+const promptEditDialog = document.getElementById("prompt-edit-dialog");
+const promptEditDescription = document.getElementById("prompt-edit-description");
+const promptEditType = document.getElementById("prompt-edit-type");
+const promptEditContent = document.getElementById("prompt-edit-content");
+const promptEditNotes = document.getElementById("prompt-edit-notes");
+const promptEditSave = document.getElementById("prompt-edit-save");
+let editingLibraryEntry = null;
 let editingMessage = null;
 let editingMessageIndex = -1;
 let editingField = "content";
@@ -1337,6 +1352,7 @@ function renderPromptEntry(entry) {
   const copyBtn = document.createElement("button");
   copyBtn.type = "button";
   copyBtn.textContent = t("Copy");
+  copyBtn.className = "btn btn--secondary";
   copyBtn.addEventListener("click", async () => {
     const originalLabel = copyBtn.textContent;
     // Visual feedback that the copy actually happened (or failed), since
@@ -1355,9 +1371,152 @@ function renderPromptEntry(entry) {
     }, 1500);
   });
 
-  block.append(title, body, copyBtn);
+  const actions = document.createElement("div");
+  actions.className = "prompt-entry__actions";
+  actions.appendChild(copyBtn);
+  if (Number.isInteger(entry.index)) {
+    const rating = document.createElement("div");
+    rating.className = "prompt-entry__rating";
+    rating.setAttribute("role", "group");
+    rating.setAttribute("aria-label", t("Rating: {rating}", {
+      rating: entry.rating == null ? t("Not rated") : `${entry.rating}/5`,
+    }));
+    for (let value = 1; value <= 5; value += 1) {
+      const star = document.createElement("button");
+      star.type = "button";
+      star.className = "prompt-entry__star";
+      if (value <= (entry.rating ?? 0)) {
+        star.classList.add("prompt-entry__star--filled");
+      }
+      star.textContent = value <= (entry.rating ?? 0) ? "★" : "☆";
+      star.setAttribute("aria-label", t("Rate {rating} out of 5", { rating: value }));
+      star.setAttribute("aria-pressed", String(entry.rating === value));
+      star.title = t("Rate {rating} out of 5", { rating: value });
+      star.addEventListener("click", () => rateLibraryEntry(entry, value, rating));
+      rating.appendChild(star);
+    }
+    actions.appendChild(rating);
+
+    const editButton = document.createElement("button");
+    editButton.type = "button";
+    editButton.className = "btn btn--secondary";
+    editButton.textContent = t("Edit");
+    editButton.addEventListener("click", () => openPromptEditor(entry));
+
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "btn btn--danger";
+    deleteButton.textContent = t("Delete");
+    deleteButton.addEventListener("click", () => deleteLibraryEntry(entry));
+    actions.append(editButton, deleteButton);
+  }
+
+  block.append(title, body, actions);
+  if (entry.notes) {
+    const notes = document.createElement("details");
+    notes.className = "prompt-entry__notes";
+    const summary = document.createElement("summary");
+    summary.textContent = t("Notes");
+    const noteContent = document.createDocumentFragment();
+    appendMarkdown(noteContent, entry.notes, "prompt-entry__notes-content markdown-content");
+    notes.append(summary, noteContent);
+    block.appendChild(notes);
+  }
   return block;
 }
+
+function openPromptEditor(entry) {
+  editingLibraryEntry = { ...entry, topic: topicInput.value.trim() };
+  promptEditDescription.value = entry.description;
+  promptEditType.value = entry.type;
+  promptEditContent.value = entry.prompt;
+  promptEditNotes.value = entry.notes ?? "";
+  promptEditDialog.showModal();
+  promptEditDescription.focus();
+}
+
+async function persistLibraryEntry(entry, changes) {
+  const response = await fetch("/api/prompts/library/entry", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      topic: entry.topic ?? topicInput.value.trim(),
+      index: entry.index,
+      type: entry.type,
+      description: entry.description,
+      prompt: entry.prompt,
+      rating: entry.rating ?? null,
+      notes: entry.notes ?? "",
+      ...changes,
+    }),
+  });
+  if (!response.ok) {
+    const result = await response.json();
+    throw new Error(result.detail ?? response.statusText);
+  }
+}
+
+async function rateLibraryEntry(entry, rating, ratingGroup) {
+  const stars = [...ratingGroup.querySelectorAll("button")];
+  stars.forEach((star) => {
+    star.disabled = true;
+  });
+  try {
+    await persistLibraryEntry(entry, { rating });
+    await loadPromptLibrary();
+  } catch (error) {
+    chatStatus.textContent = t("Could not save prompt: {error}", { error });
+    stars.forEach((star) => {
+      star.disabled = false;
+    });
+  }
+}
+
+async function saveLibraryEntry() {
+  if (!editingLibraryEntry) {
+    return;
+  }
+  promptEditSave.disabled = true;
+  try {
+    await persistLibraryEntry(editingLibraryEntry, {
+      description: promptEditDescription.value,
+      type: promptEditType.value,
+      prompt: promptEditContent.value,
+      notes: promptEditNotes.value,
+    });
+    promptEditDialog.close();
+    await loadPromptLibrary();
+  } catch (error) {
+    chatStatus.textContent = t("Could not save prompt: {error}", { error });
+  } finally {
+    promptEditSave.disabled = false;
+  }
+}
+
+async function deleteLibraryEntry(entry) {
+  if (!window.confirm(t("Delete this prompt from the library?"))) {
+    return;
+  }
+  const topic = topicInput.value.trim();
+  try {
+    const params = new URLSearchParams({ topic, index: String(entry.index) });
+    const response = await fetch(`/api/prompts/library/entry?${params}`, { method: "DELETE" });
+    if (!response.ok) {
+      const result = await response.json();
+      throw new Error(result.detail ?? response.statusText);
+    }
+    await loadPromptLibrary();
+  } catch (error) {
+    chatStatus.textContent = t("Could not delete prompt: {error}", { error });
+  }
+}
+
+promptEditSave.addEventListener("click", saveLibraryEntry);
+document.getElementById("prompt-edit-cancel").addEventListener("click", () => promptEditDialog.close());
+document.getElementById("prompt-edit-close").addEventListener("click", () => promptEditDialog.close());
+promptEditDialog.addEventListener("close", () => {
+  editingLibraryEntry = null;
+});
 
 async function extractPrompts(assistantMessage) {
   const topic = topicInput.value.trim();
@@ -1385,18 +1544,18 @@ async function extractPrompts(assistantMessage) {
 async function loadPromptLibrary() {
   const topic = topicInput.value.trim();
   promptLibraryEl.innerHTML = "";
+  promptLibraryEntries = [];
   if (!topic) {
     return;
   }
   try {
     const response = await fetch(`/api/prompts/library?topic=${encodeURIComponent(topic)}`);
     if (!response.ok) {
-      return;
+      throw new Error(response.statusText || String(response.status));
     }
     const data = await response.json();
-    for (const entry of data.entries ?? []) {
-      promptLibraryEl.appendChild(renderPromptEntry(entry));
-    }
+    promptLibraryEntries = data.entries ?? [];
+    renderPromptLibraryEntries();
   } catch (err) {
     chatStatus.textContent = t("Could not load topic prompt history: {error}", { error: err });
   }
@@ -1404,6 +1563,74 @@ async function loadPromptLibrary() {
 
 topicInput.addEventListener("change", loadPromptLibrary);
 topicInput.addEventListener("blur", loadPromptLibrary);
+
+function renderPromptLibraryEntries() {
+  let entries = [...promptLibraryEntries];
+  const filterRating = promptLibraryFilterRating.value;
+  if (filterRating) {
+    const selectedRating = Number(filterRating);
+    entries = entries.filter((entry) => {
+      if (entry.rating == null) {
+        return false;
+      }
+      return promptLibraryFilterMode.value === "exact"
+        ? entry.rating === selectedRating
+        : entry.rating >= selectedRating;
+    });
+  }
+
+  if (promptLibrarySortDirection) {
+    const direction = promptLibrarySortDirection === "asc" ? 1 : -1;
+    entries.sort((left, right) => {
+      if (left.rating == null || right.rating == null) {
+        if (left.rating == null && right.rating == null) {
+          return left.index - right.index;
+        }
+        return left.rating == null ? 1 : -1;
+      }
+      return direction * (left.rating - right.rating) || left.index - right.index;
+    });
+  }
+
+  promptLibraryEl.innerHTML = "";
+  entries.forEach((entry) => promptLibraryEl.appendChild(renderPromptEntry(entry)));
+  promptLibraryFilterToggle.classList.toggle("is-active", Boolean(filterRating));
+  promptLibraryFilterToggle.setAttribute("aria-pressed", String(Boolean(filterRating)));
+}
+
+function updatePromptLibrarySortButton() {
+  const labels = {
+    null: ["★↕", "Sort prompts by rating"],
+    asc: ["★↑", "Sort rating ascending"],
+    desc: ["★↓", "Sort rating descending"],
+  };
+  const [icon, label] = labels[promptLibrarySortDirection];
+  promptLibrarySortButton.textContent = icon;
+  promptLibrarySortButton.setAttribute("aria-label", label);
+  promptLibrarySortButton.title = label;
+}
+
+promptLibrarySortButton.addEventListener("click", () => {
+  promptLibrarySortDirection = promptLibrarySortDirection === null
+    ? "desc"
+    : promptLibrarySortDirection === "desc" ? "asc" : null;
+  updatePromptLibrarySortButton();
+  renderPromptLibraryEntries();
+});
+
+promptLibraryFilterToggle.addEventListener("click", () => {
+  promptLibraryFilterControls.hidden = !promptLibraryFilterControls.hidden;
+  promptLibraryFilterToggle.setAttribute("aria-expanded", String(!promptLibraryFilterControls.hidden));
+});
+
+promptLibraryFilterMode.addEventListener("change", renderPromptLibraryEntries);
+promptLibraryFilterRating.addEventListener("change", renderPromptLibraryEntries);
+promptLibraryFilterClear.addEventListener("click", () => {
+  promptLibraryFilterMode.value = "min";
+  promptLibraryFilterRating.value = "";
+  renderPromptLibraryEntries();
+});
+updatePromptLibrarySortButton();
 
 async function regenerateLast() {
   const lastAssistantIndex = chatMessages.map((m) => m.role).lastIndexOf("assistant");

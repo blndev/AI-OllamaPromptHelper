@@ -14,17 +14,16 @@ Markdown entry format (one per extracted prompt, appended to
     <prompt text>
     ```
 
-    ## Feedback
+    **Rating:** 0
 
-    <!-- Add feedback here manually. -->
+    ## Notes
 
     ---
 
 The code-fence length is chosen dynamically (at least 3 backticks, longer than
 any backtick run already present in the prompt text) so the prompt text round
--trips exactly, including embedded backticks or `#` characters. The "Feedback"
-section is a manual-only placeholder: `read_library` never parses or returns
-its content.
+trips exactly, including embedded backticks or `#` characters. Notes and
+ratings are stored with each entry and returned by `read_library`.
 """
 from __future__ import annotations
 
@@ -61,6 +60,9 @@ _ENTRY_RE = re.compile(
     r"(?P=fence)\n",
     re.MULTILINE | re.DOTALL,
 )
+_RATING_RE = re.compile(r"^\*\*Rating:\*\*\s*(?P<rating>[0-5])(?:/5)?\s*$", re.MULTILINE)
+_NOTES_RE = re.compile(r"^## Notes\s*\n(?P<notes>.*)\Z", re.MULTILINE | re.DOTALL)
+_FEEDBACK_RE = re.compile(r"^## Feedback\s*\n(?P<notes>.*)\Z", re.MULTILINE | re.DOTALL)
 
 
 class ExtractedPrompt(BaseModel):
@@ -69,6 +71,14 @@ class ExtractedPrompt(BaseModel):
     type: str
     description: str
     prompt: str
+
+
+class LibraryEntry(ExtractedPrompt):
+    """A prompt in a topic library, including editable feedback and its position."""
+
+    index: int
+    rating: int | None = None
+    notes: str = ""
 
 
 def parse_prompts(text: str) -> list[ExtractedPrompt]:
@@ -127,18 +137,28 @@ def _fence_for(text: str) -> str:
     return "`" * max(3, max_run + 1)
 
 
-def _render_entry(prompt: ExtractedPrompt) -> str:
+def _render_entry_content(prompt: LibraryEntry) -> str:
     fence = _fence_for(prompt.prompt)
+    rating = f"{prompt.rating}/5" if prompt.rating is not None else "0"
+    notes = prompt.notes.replace("\r\n", "\n").replace("\r", "\n")
+    quoted_notes = "\n".join(f"> {line}" for line in notes.split("\n")) if notes else ""
     return (
         f"## {prompt.description}\n\n"
         f"**Type:** {prompt.type}\n\n"
         f"{fence}text\n"
         f"{prompt.prompt}\n"
         f"{fence}\n\n"
-        "## Feedback\n\n"
-        "<!-- Add feedback here manually. -->\n\n"
-        "---\n\n"
+        f"**Rating:** {rating}\n\n"
+        f"## Notes\n\n"
+        f"{quoted_notes}"
     )
+
+
+def _render_entry(prompt: ExtractedPrompt) -> str:
+    """Render a newly extracted prompt as a Markdown library entry."""
+    return _render_entry_content(
+        LibraryEntry(index=0, type=prompt.type, description=prompt.description, prompt=prompt.prompt)
+    ).rstrip() + "\n\n---\n\n"
 
 
 def export_prompts(output_folder: str, topic: str, prompts: list[ExtractedPrompt]) -> Path:
@@ -154,34 +174,146 @@ def export_prompts(output_folder: str, topic: str, prompts: list[ExtractedPrompt
     return path
 
 
-def read_library(output_folder: str, topic: str) -> list[ExtractedPrompt]:
+def _parse_entry(segment: str, index: int) -> LibraryEntry | None:
+    """Parse one entry segment, including optional rating and notes."""
+    match = _ENTRY_RE.search(segment)
+    if not match:
+        return None
+
+    rating_match = _RATING_RE.search(segment)
+    rating_value = int(rating_match.group("rating")) if rating_match else 0
+    notes_match = _NOTES_RE.search(segment) or _FEEDBACK_RE.search(segment)
+    notes = notes_match.group("notes").strip() if notes_match else ""
+    notes = notes.replace("<!-- Add feedback here manually. -->", "").strip()
+    if notes and notes_match and notes_match.re.pattern == _NOTES_RE.pattern:
+        note_lines = notes.splitlines()
+        if all(not line or line.startswith(">") for line in note_lines):
+            notes = "\n".join(line[1:].lstrip() if line.startswith(">") else "" for line in note_lines)
+    return LibraryEntry(
+        index=index,
+        type=match.group("type"),
+        description=match.group("description").strip(),
+        prompt=match.group("prompt"),
+        rating=rating_value or None,
+        notes=notes,
+    )
+
+
+def _split_segments(content: str) -> list[str]:
+    """Split on separator lines outside fenced code blocks."""
+    segments: list[str] = []
+    current: list[str] = []
+    fence: str | None = None
+    for line in content.splitlines(keepends=True):
+        text = line.rstrip("\r\n")
+        if fence is None:
+            opening_fence = re.match(r"^(`{3,})", text)
+            if opening_fence:
+                fence = opening_fence.group(1)
+            elif _SEPARATOR_RE.match(text):
+                segments.append("".join(current))
+                current = []
+                continue
+        elif text == fence:
+            fence = None
+        current.append(line)
+    segments.append("".join(current))
+    return segments
+
+
+def _read_segments(path: Path) -> list[str]:
+    """Read library content as independent entry segments."""
+    return _split_segments(path.read_text(encoding="utf-8"))
+
+
+def _write_segments(path: Path, segments: list[str]) -> None:
+    """Write segments using the library's standard separator format."""
+    content = "\n\n---\n\n".join(segment.rstrip() for segment in segments).rstrip() + "\n"
+    path.write_text(content, encoding="utf-8")
+
+
+def read_library(output_folder: str, topic: str) -> list[LibraryEntry]:
     """Read back the entries previously written by export_prompts for topic.
     Returns an empty list if no library file exists yet for this topic.
 
     Robust against manual edits: the file is first split into segments on
-    each "---" separator line, then each segment is searched independently
+    each "---" separator line outside fenced code blocks, then each segment is searched independently
     for one "## description" / "**Type:**" / fenced prompt block. A segment
-    that does not contain a well-formed entry (e.g. free-form notes someone
-    typed into the Feedback section) is silently skipped, and parsing simply
-    resumes at the next "---"-delimited segment instead of corrupting or
-    swallowing the following real entry."""
+    without a well-formed entry is silently skipped, and parsing resumes at
+    the next "---"-delimited segment instead of corrupting or swallowing the
+    following real entry."""
     path = _library_path(output_folder, topic)
     if not path.exists():
         return []
-    content = path.read_text(encoding="utf-8")
     entries = []
-    for segment in _SEPARATOR_RE.split(content):
+    for segment in _read_segments(path):
+        entry = _parse_entry(segment, len(entries))
+        if entry:
+            entries.append(entry)
+    return entries
+
+
+def update_library_entry(
+    output_folder: str, topic: str, index: int, entry: LibraryEntry
+) -> LibraryEntry:
+    """Replace one existing library entry while leaving neighboring segments intact."""
+    if index < 0:
+        raise IndexError(index)
+    if not entry.description.strip() or not entry.type.strip() or not entry.prompt.strip():
+        raise ValueError("Description, type and prompt must not be empty")
+    if entry.rating is not None and not 1 <= entry.rating <= 5:
+        raise ValueError("Rating must be between 1 and 5")
+    entry = entry.model_copy(
+        update={
+            "description": " ".join(entry.description.split()),
+            "type": " ".join(entry.type.split()),
+        }
+    )
+    if not entry.description or not entry.type:
+        raise ValueError("Description and type must not be empty")
+
+    path = _library_path(output_folder, topic)
+    if not path.exists():
+        raise IndexError(index)
+    segments = _read_segments(path)
+    library_index = 0
+    for segment_index, segment in enumerate(segments):
         match = _ENTRY_RE.search(segment)
         if not match:
             continue
-        entries.append(
-            ExtractedPrompt(
-                type=match.group("type"),
-                description=match.group("description").strip(),
-                prompt=match.group("prompt"),
+        if library_index == index:
+            segments[segment_index] = (
+                segment[:match.start()] + _render_entry_content(entry)
             )
-        )
-    return entries
+            _write_segments(path, segments)
+            return entry.model_copy(update={"index": index})
+        library_index += 1
+    raise IndexError(index)
+
+
+def delete_library_entry(output_folder: str, topic: str, index: int) -> None:
+    """Delete one library entry without removing other entries or the topic heading."""
+    if index < 0:
+        raise IndexError(index)
+    path = _library_path(output_folder, topic)
+    if not path.exists():
+        raise IndexError(index)
+    segments = _read_segments(path)
+    library_index = 0
+    for segment_index, segment in enumerate(segments):
+        match = _ENTRY_RE.search(segment)
+        if not match:
+            continue
+        if library_index == index:
+            prefix = segment[:match.start()]
+            if prefix.strip().startswith("# "):
+                segments[segment_index] = prefix
+            else:
+                segments.pop(segment_index)
+            _write_segments(path, segments)
+            return
+        library_index += 1
+    raise IndexError(index)
 
 
 def list_topics(output_folder: str) -> list[str]:

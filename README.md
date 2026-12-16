@@ -14,7 +14,7 @@ Vibe Coded
 * **Visible "thinking"** — reasoning output is shown separately from the final answer when a model supports it, and can be edited independently
 * **Fine-grained context control** — select or deselect all messages, deselect messages above an assistant reply, and automatically free space by deselecting oldest messages while reserving 110% of the average token estimate of the last three assistant answers
 * **Bookmarks** — mark useful user or assistant messages and jump through them from the chat toolbar
-* **Automatic prompt extraction** — recognized prompts are pulled out of the conversation and collected into per-topic Markdown libraries, ready to copy with one click
+* **Automatic prompt extraction** — recognized prompts are pulled out of the conversation and collected into per-topic Markdown libraries, ready to copy with one click; entries can also be edited, rated and annotated
 * **Independent prompt history** — hide the topic prompt history when not needed; its list scrolls independently from the chat
 * **Autosave & manual save/load** — preserve chat sessions, confirm before starting a new chat, and undo accidental deletions
 * **Localized interface** — automatically uses the browser language in English, Spanish, German, Italian or French, with English as the fallback
@@ -363,9 +363,8 @@ This project is licensed under the [MIT License](LICENSE).
 
 ## Version 2 Roadmap
 
-### Prompt library: deletable entries and retroactive topic assignment
+### Prompt library: retroactive topic assignment
 
-* **Deletable entries** — individual entries in the extracted-prompt Markdown library (short description, type, prompt text, feedback section) can currently only be removed by hand-editing the Markdown file (see § 9). Version 2 should add a "Delete" action per entry in the prompt library UI, backed by a new endpoint that removes just that `---`-separated segment from the topic's Markdown file — reusing the same segment-based parsing as `read_library` so neighboring entries are never corrupted.
 * **Retroactive topic assignment** — today, changing the Topic field only affects *future* extractions; prompts already extracted during the current chat stay in whatever topic file was active at the time (see § 5). When the user sets/changes the Topic partway through an existing chat (i.e. prompts were already extracted under a different or empty topic), the UI should ask whether the prompts extracted so far in this chat should be moved to the newly chosen topic's Markdown file, or whether the new topic should only apply to prompts extracted from now on. Moving existing entries relocates the corresponding `---` segments from the old topic file into the new one; declining leaves already-extracted entries where they are.
 
 ### Preset quality: reduce repetitive follow-up suggestions
@@ -582,8 +581,9 @@ A JSON configuration file provides:
   * short description
   * prompt type (video/image/text)
   * prompt text
-  * an empty "Feedback" section — this is only a placeholder for later manual editing outside the tool; the application does not populate or manage feedback content itself.
-* Each extracted prompt entry (in the chat message and in the prompt library view) offers a one-click "copy to clipboard" action that copies the prompt text only (not description/type/feedback) for direct reuse in other tools, with visual confirmation (e.g. the button briefly changes to "✅ Copied!") so it's clear the copy actually happened.
+  * a 1–5 rating (initially unrated) and editable notes, for example which image/video models produced good or poor results.
+* Entries in the topic prompt library can be edited (title, type, prompt text, rating and notes) or deleted individually. Changes are saved to the same Markdown library file, and deleting an entry leaves neighboring entries intact.
+* Each extracted prompt entry (in the chat message and in the prompt library view) offers a one-click "copy to clipboard" action that copies the prompt text only (not title/type/rating/notes) for direct reuse in other tools, with visual confirmation (e.g. the button briefly changes to "✅ Copied!") so it's clear the copy actually happened.
 
 ## 10. Assumptions
 > **Assumption:** No specific persistence beyond flat JSON files (presets, config, chat history exports, Markdown output) is required — no database.
