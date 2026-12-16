@@ -400,6 +400,14 @@ const undoButton = document.getElementById("chat-undo-button");
 const deselectAllButton = document.getElementById("chat-deselect-all");
 const topicInput = document.getElementById("topic-input");
 const promptLibraryEl = document.getElementById("prompt-library");
+const promptLibrarySortButton = document.getElementById("prompt-library-sort");
+const promptLibraryFilterToggle = document.getElementById("prompt-library-filter-toggle");
+const promptLibraryFilterControls = document.getElementById("prompt-library-filter-controls");
+const promptLibraryFilterMode = document.getElementById("prompt-library-filter-mode");
+const promptLibraryFilterRating = document.getElementById("prompt-library-filter-rating");
+const promptLibraryFilterClear = document.getElementById("prompt-library-filter-clear");
+let promptLibraryEntries = [];
+let promptLibrarySortDirection = null;
 const chatNewButton = document.getElementById("chat-new");
 const chatSaveButton = document.getElementById("chat-save");
 const chatLoadButton = document.getElementById("chat-load");
@@ -1536,6 +1544,7 @@ async function extractPrompts(assistantMessage) {
 async function loadPromptLibrary() {
   const topic = topicInput.value.trim();
   promptLibraryEl.innerHTML = "";
+  promptLibraryEntries = [];
   if (!topic) {
     return;
   }
@@ -1545,9 +1554,8 @@ async function loadPromptLibrary() {
       throw new Error(response.statusText || String(response.status));
     }
     const data = await response.json();
-    for (const entry of data.entries ?? []) {
-      promptLibraryEl.appendChild(renderPromptEntry(entry));
-    }
+    promptLibraryEntries = data.entries ?? [];
+    renderPromptLibraryEntries();
   } catch (err) {
     chatStatus.textContent = t("Could not load topic prompt history: {error}", { error: err });
   }
@@ -1555,6 +1563,74 @@ async function loadPromptLibrary() {
 
 topicInput.addEventListener("change", loadPromptLibrary);
 topicInput.addEventListener("blur", loadPromptLibrary);
+
+function renderPromptLibraryEntries() {
+  let entries = [...promptLibraryEntries];
+  const filterRating = promptLibraryFilterRating.value;
+  if (filterRating) {
+    const selectedRating = Number(filterRating);
+    entries = entries.filter((entry) => {
+      if (entry.rating == null) {
+        return false;
+      }
+      return promptLibraryFilterMode.value === "exact"
+        ? entry.rating === selectedRating
+        : entry.rating >= selectedRating;
+    });
+  }
+
+  if (promptLibrarySortDirection) {
+    const direction = promptLibrarySortDirection === "asc" ? 1 : -1;
+    entries.sort((left, right) => {
+      if (left.rating == null || right.rating == null) {
+        if (left.rating == null && right.rating == null) {
+          return left.index - right.index;
+        }
+        return left.rating == null ? 1 : -1;
+      }
+      return direction * (left.rating - right.rating) || left.index - right.index;
+    });
+  }
+
+  promptLibraryEl.innerHTML = "";
+  entries.forEach((entry) => promptLibraryEl.appendChild(renderPromptEntry(entry)));
+  promptLibraryFilterToggle.classList.toggle("is-active", Boolean(filterRating));
+  promptLibraryFilterToggle.setAttribute("aria-pressed", String(Boolean(filterRating)));
+}
+
+function updatePromptLibrarySortButton() {
+  const labels = {
+    null: ["★↕", "Sort prompts by rating"],
+    asc: ["★↑", "Sort rating ascending"],
+    desc: ["★↓", "Sort rating descending"],
+  };
+  const [icon, label] = labels[promptLibrarySortDirection];
+  promptLibrarySortButton.textContent = icon;
+  promptLibrarySortButton.setAttribute("aria-label", label);
+  promptLibrarySortButton.title = label;
+}
+
+promptLibrarySortButton.addEventListener("click", () => {
+  promptLibrarySortDirection = promptLibrarySortDirection === null
+    ? "desc"
+    : promptLibrarySortDirection === "desc" ? "asc" : null;
+  updatePromptLibrarySortButton();
+  renderPromptLibraryEntries();
+});
+
+promptLibraryFilterToggle.addEventListener("click", () => {
+  promptLibraryFilterControls.hidden = !promptLibraryFilterControls.hidden;
+  promptLibraryFilterToggle.setAttribute("aria-expanded", String(!promptLibraryFilterControls.hidden));
+});
+
+promptLibraryFilterMode.addEventListener("change", renderPromptLibraryEntries);
+promptLibraryFilterRating.addEventListener("change", renderPromptLibraryEntries);
+promptLibraryFilterClear.addEventListener("click", () => {
+  promptLibraryFilterMode.value = "min";
+  promptLibraryFilterRating.value = "";
+  renderPromptLibraryEntries();
+});
+updatePromptLibrarySortButton();
 
 async function regenerateLast() {
   const lastAssistantIndex = chatMessages.map((m) => m.role).lastIndexOf("assistant");

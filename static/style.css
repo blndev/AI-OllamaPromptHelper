@@ -1050,6 +1050,55 @@ textarea {
   display: none;
 }
 
+.prompt-library__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.prompt-library__header h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.prompt-library__controls,
+.prompt-library__filter-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.prompt-library__controls > .btn,
+.prompt-library__filter-controls > .btn {
+  min-width: 1.8rem;
+  min-height: 1.65rem;
+  margin: 0;
+  padding: 0.15rem 0.35rem;
+  font-size: 0.8rem;
+  line-height: 1;
+}
+
+.prompt-library__filter-controls[hidden] {
+  display: none;
+}
+
+.prompt-library__filter-controls select {
+  min-height: 1.65rem;
+  padding: 0.1rem 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--input-bg);
+  color: var(--text);
+  font-size: 0.8rem;
+}
+
+.prompt-library__controls .is-active {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
 #prompt-library {
   display: flex;
   flex-direction: column;

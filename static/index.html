@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <title>AI Ollama Prompt Helper</title>
-  <link rel="stylesheet" href="/style.css?v=24">
+  <link rel="stylesheet" href="/style.css?v=25">
 </head>
 <body>
   <header class="app-header">
@@ -107,7 +107,28 @@
     </div>
 
     <aside id="prompt-library-section" class="card">
-      <h2>Topic Prompt History</h2>
+      <div class="prompt-library__header">
+        <h2>Topic Prompt History</h2>
+        <div class="prompt-library__controls">
+          <button type="button" id="prompt-library-sort" class="btn btn--secondary" aria-label="Sort prompts by rating">★↕</button>
+          <button type="button" id="prompt-library-filter-toggle" class="btn btn--secondary" aria-label="Filter prompts by rating" aria-expanded="false">⚲</button>
+          <div id="prompt-library-filter-controls" class="prompt-library__filter-controls" hidden>
+            <select id="prompt-library-filter-mode" aria-label="Rating match">
+              <option value="min" title="Minimum rating">≥</option>
+              <option value="exact" title="Exact rating">=</option>
+            </select>
+            <select id="prompt-library-filter-rating" aria-label="Rating value">
+              <option value="">All</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+              <option value="5">5</option>
+            </select>
+            <button type="button" id="prompt-library-filter-clear" class="btn btn--secondary" aria-label="Clear rating filter">×</button>
+          </div>
+        </div>
+      </div>
       <div id="prompt-library"></div>
     </aside>
   </main>
@@ -164,6 +185,6 @@
     </div>
   </dialog>
 
-  <script src="/app.js?v=39"></script>
+  <script src="/app.js?v=40"></script>
 </body>
 </html>
