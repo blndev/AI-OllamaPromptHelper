@@ -5,11 +5,14 @@ from pathlib import Path
 
 from app.services.markdown_exporter import (
     ExtractedPrompt,
+    LibraryEntry,
+    delete_library_entry,
     export_prompts,
     list_topics,
     parse_prompts,
     read_library,
     slugify_topic,
+    update_library_entry,
 )
 
 
@@ -101,7 +104,7 @@ class TestExportAndReadLibraryRoundTrip:
             ExtractedPrompt(
                 type="text",
                 description="Code-ish text",
-                prompt="Use `inline code` and a # heading marker\nand a second line.",
+                prompt="Use `inline code` and a # heading marker\nand a second line.\n---\nthird line.",
             ),
         ]
 
@@ -114,7 +117,9 @@ class TestExportAndReadLibraryRoundTrip:
         assert entries[0].prompt == "A castle on a hill"
         assert entries[1].type == "text"
         assert entries[1].description == "Code-ish text"
-        assert entries[1].prompt == "Use `inline code` and a # heading marker\nand a second line."
+        assert entries[1].prompt == (
+            "Use `inline code` and a # heading marker\nand a second line.\n---\nthird line."
+        )
 
     def test_export_creates_file_with_topic_heading(self, tmp_path: Path):
         export_prompts(
@@ -151,10 +156,9 @@ class TestExportAndReadLibraryRoundTrip:
         path = tmp_path / "topic.md"
         content = path.read_text(encoding="utf-8")
         corrupted = content.replace(
-            "<!-- Add feedback here manually. -->\n\n---\n\n## Two",
-            "<!-- Add feedback here manually. -->\n\n"
-            "Not sure if this matters.\n## random note\n\nhaha\n```text\n\nblah\n```\n\n## nope\n\n"
-            "---\n\n## Two",
+            "## Notes\n\n---\n\n## Two",
+            "## Notes\n\n> Not sure if this matters.\n> ## random note\n"
+            "> \n> haha\n> ```text\n> blah\n> ```\n> ## nope\n\n---\n\n## Two",
             1,
         )
         path.write_text(corrupted, encoding="utf-8")
@@ -163,6 +167,7 @@ class TestExportAndReadLibraryRoundTrip:
 
         assert [e.description for e in entries] == ["One", "Two"]
         assert [e.prompt for e in entries] == ["P1", "P2"]
+        assert entries[0].notes.startswith("Not sure if this matters.")
 
     def test_unrecoverable_segment_is_skipped_not_fatal(self, tmp_path: Path):
         """A segment with no recognizable entry at all (e.g. the user deleted
@@ -227,3 +232,60 @@ class TestListTopics:
         (chats_dir / "not-a-topic.md").write_text("# Not A Topic\n", encoding="utf-8")
 
         assert list_topics(str(tmp_path)) == ["Real Topic"]
+
+
+class TestManageLibraryEntries:
+    def test_update_persists_rating_notes_and_edits_without_changing_neighbor(self, tmp_path: Path):
+        export_prompts(
+            str(tmp_path),
+            "Topic",
+            [
+                ExtractedPrompt(type="video", description="Original title", prompt="Original prompt"),
+                ExtractedPrompt(type="image", description="Neighbor", prompt="Keep this prompt"),
+            ],
+        )
+        updated = LibraryEntry(
+            index=0,
+            type="video",
+            description="Corrected title",
+            prompt="Corrected prompt\n---\ncontinued",
+            rating=4,
+            notes="Minimax: good result\n---\nLTX: poor result",
+        )
+
+        update_library_entry(str(tmp_path), "Topic", 0, updated)
+        entries = read_library(str(tmp_path), "Topic")
+
+        assert entries[0].description == "Corrected title"
+        assert entries[0].prompt == "Corrected prompt\n---\ncontinued"
+        assert entries[0].rating == 4
+        assert entries[0].notes == "Minimax: good result\n---\nLTX: poor result"
+        assert entries[1].description == "Neighbor"
+        assert entries[1].prompt == "Keep this prompt"
+
+    def test_delete_removes_only_selected_entry_and_keeps_topic_file(self, tmp_path: Path):
+        export_prompts(
+            str(tmp_path),
+            "Topic",
+            [
+                ExtractedPrompt(type="video", description="First", prompt="P1"),
+                ExtractedPrompt(type="image", description="Second", prompt="P2"),
+            ],
+        )
+
+        delete_library_entry(str(tmp_path), "Topic", 0)
+        entries = read_library(str(tmp_path), "Topic")
+
+        assert [entry.description for entry in entries] == ["Second"]
+        assert (tmp_path / "topic.md").read_text(encoding="utf-8").startswith("# Topic")
+
+    def test_update_rejects_empty_prompt_fields(self, tmp_path: Path):
+        export_prompts(str(tmp_path), "Topic", [ExtractedPrompt(type="text", description="Title", prompt="P")])
+        entry = LibraryEntry(index=0, type="text", description=" ", prompt="P")
+
+        try:
+            update_library_entry(str(tmp_path), "Topic", 0, entry)
+        except ValueError as exc:
+            assert "must not be empty" in str(exc)
+        else:
+            raise AssertionError("Expected empty title validation to fail")

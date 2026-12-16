@@ -3,12 +3,15 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.config import AppConfig
-from app.main import app
+from app.api.prompts import router
 
-client = TestClient(app)
+application = FastAPI()
+application.include_router(router)
+client = TestClient(application)
 
 
 def _fake_load_config(tmp_path: Path) -> AppConfig:
@@ -79,6 +82,80 @@ class TestLibraryEndpoint:
 
         assert response.status_code == 200
         assert response.json()["entries"] == []
+
+    def test_library_entry_can_be_edited_and_deleted(self, isolated_output_folder: Path):
+        client.post(
+            "/api/prompts/extract",
+            json={
+                "topic": "Models",
+                "text": (
+                    '<prompt type="video" description="Draft">A short scene</prompt>'
+                    '<prompt type="image" description="Neighbor">A landscape</prompt>'
+                ),
+            },
+        )
+
+        updated = client.put(
+            "/api/prompts/library/entry",
+            json={
+                "topic": "Models",
+                "index": 0,
+                "type": "video",
+                "description": "Revised title",
+                "prompt": "Corrected scene",
+                "rating": 4,
+                "notes": "Minimax: good; LTX: poor result",
+            },
+        )
+
+        assert updated.status_code == 200
+        assert updated.json()["entry"]["rating"] == 4
+        assert updated.json()["entry"]["notes"] == "Minimax: good; LTX: poor result"
+
+        library = client.get("/api/prompts/library", params={"topic": "Models"})
+        entries = library.json()["entries"]
+        assert entries[0]["description"] == "Revised title"
+        assert entries[0]["prompt"] == "Corrected scene"
+        assert entries[0]["index"] == 0
+        assert entries[1]["description"] == "Neighbor"
+
+        deleted = client.delete(
+            "/api/prompts/library/entry",
+            params={"topic": "Models", "index": 0},
+        )
+
+        assert deleted.status_code == 200
+        remaining = client.get("/api/prompts/library", params={"topic": "Models"}).json()["entries"]
+        assert [entry["description"] for entry in remaining] == ["Neighbor"]
+
+    def test_updating_missing_library_entry_returns_404(self, isolated_output_folder: Path):
+        response = client.put(
+            "/api/prompts/library/entry",
+            json={
+                "topic": "Missing",
+                "index": 0,
+                "type": "text",
+                "description": "Title",
+                "prompt": "Prompt",
+            },
+        )
+
+        assert response.status_code == 404
+
+    def test_rating_outside_one_to_five_is_rejected(self, isolated_output_folder: Path):
+        response = client.put(
+            "/api/prompts/library/entry",
+            json={
+                "topic": "Missing",
+                "index": 0,
+                "type": "text",
+                "description": "Title",
+                "prompt": "Prompt",
+                "rating": 6,
+            },
+        )
+
+        assert response.status_code == 422
 
 
 class TestTopicsEndpoint:

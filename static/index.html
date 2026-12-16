@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <title>AI Ollama Prompt Helper</title>
-  <link rel="stylesheet" href="/style.css?v=20">
-  <link rel="stylesheet" href="/style.css?v=21">
+  <link rel="stylesheet" href="/style.css?v=23">
 </head>
 <body>
   <header class="app-header">
@@ -144,6 +143,36 @@
     </div>
   </dialog>
 
-  <script src="/app.js?v=36"></script>
+  <dialog id="prompt-edit-dialog" class="chat-edit-dialog" aria-labelledby="prompt-edit-title">
+    <div class="chat-edit-dialog__content">
+      <header class="chat-edit-dialog__header">
+        <h2 id="prompt-edit-title">Edit prompt</h2>
+        <button type="button" id="prompt-edit-close" class="chat-edit-dialog__close" aria-label="Close">&times;</button>
+      </header>
+      <label class="chat-edit-dialog__label" for="prompt-edit-description">Title</label>
+      <input id="prompt-edit-description" type="text" maxlength="200">
+      <label class="chat-edit-dialog__label" for="prompt-edit-type">Type</label>
+      <input id="prompt-edit-type" type="text" maxlength="40">
+      <label class="chat-edit-dialog__label" for="prompt-edit-content">Prompt</label>
+      <textarea id="prompt-edit-content" spellcheck="true"></textarea>
+      <label class="chat-edit-dialog__label" for="prompt-edit-rating">Rating (1–5)</label>
+      <select id="prompt-edit-rating">
+        <option value="">Not rated</option>
+        <option value="1">1 / 5</option>
+        <option value="2">2 / 5</option>
+        <option value="3">3 / 5</option>
+        <option value="4">4 / 5</option>
+        <option value="5">5 / 5</option>
+      </select>
+      <label class="chat-edit-dialog__label" for="prompt-edit-notes">Notes</label>
+      <textarea id="prompt-edit-notes" rows="4" placeholder="e.g. Minimax: good; LTX: poor result"></textarea>
+      <footer class="chat-edit-dialog__actions">
+        <button type="button" id="prompt-edit-cancel" class="btn btn--secondary">Cancel</button>
+        <button type="button" id="prompt-edit-save" class="btn btn--primary">Save</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <script src="/app.js?v=38"></script>
 </body>
 </html>

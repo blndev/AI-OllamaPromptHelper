@@ -721,10 +721,10 @@ textarea {
   font-weight: 600;
 }
 
-#chat-edit-content {
+#chat-edit-content,
+#prompt-edit-content,
+#prompt-edit-notes {
   width: 100%;
-  min-height: min(48vh, 480px);
-  max-height: 60vh;
   resize: vertical;
   padding: 0.85rem;
   border: 1px solid var(--border);
@@ -735,6 +735,27 @@ textarea {
   font-size: 1rem;
   line-height: 1.6;
   white-space: pre-wrap;
+}
+
+#chat-edit-content {
+  min-height: min(48vh, 480px);
+  max-height: 60vh;
+}
+
+#prompt-edit-content {
+  min-height: 26vh;
+}
+
+#prompt-edit-description,
+#prompt-edit-type,
+#prompt-edit-rating {
+  width: 100%;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--input-bg);
+  color: var(--text);
+  font: inherit;
 }
 
 .chat-edit-dialog__attachments-header {
@@ -931,9 +952,76 @@ textarea {
   margin: 0;
 }
 
+.prompt-entry__meta {
+  color: var(--muted);
+  font-size: 0.82rem;
+  white-space: pre-wrap;
+}
+
+.prompt-entry__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.prompt-entry__actions > .btn {
+  margin: 0;
+  min-height: 1.55rem;
+  padding: 0.18rem 0.45rem;
+  font-size: 0.72rem;
+  line-height: 1.1;
+}
+
+.prompt-entry__rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.05rem;
+}
+
+.prompt-entry__star {
+  margin: 0 !important;
+  padding: 0 0.05rem;
+  border: 0;
+  background: transparent;
+  color: #a0a9b5;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.prompt-entry__star--filled,
+.prompt-entry__star:hover {
+  color: #f5b301;
+}
+
+.prompt-entry__star:disabled {
+  cursor: wait;
+}
+
+.prompt-entry__notes {
+  width: 100%;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--thinking-border);
+  border-radius: 6px;
+  background: var(--thinking-bg);
+  color: var(--thinking-text);
+  font-size: 0.8rem;
+}
+
+.prompt-entry__notes summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.prompt-entry__notes-content {
+  margin-top: 0.25rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 .prompt-entry button {
-  align-self: flex-start;
-  margin-top: 0.2rem;
+  margin-top: 0;
 }
 
 .toast {
